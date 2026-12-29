@@ -1,0 +1,33 @@
+5:48:50 AM [express] serving on port 5000
+5:48:50 AM [express] GET /api/wants 403 in 6ms :: {"message":"Owner view only."}
+5:48:52 AM [express] GET /api/wants 403 in 1ms :: {"message":"Owner view only."}
+5:48:53 AM [express] GET /api/items 200 in 3ms :: []
+5:48:54 AM [express] GET /api/items 304 in 3ms :: []
+5:48:54 AM [express] GET /api/wants 403 in 1ms :: {"message":"Owner view only."}
+5:48:55 AM [express] GET /api/items 200 in 1ms :: []
+5:48:56 AM [express] GET /api/items 200 in 2ms :: []
+5:48:56 AM [express] GET /api/wants 403 in 1ms :: {"message":"Owner view only."}
+5:48:58 AM [express] GET /api/wants 403 in 1ms :: {"message":"Owner view only."}
+5:49:00 AM [express] GET /api/wants 403 in 0ms :: {"message":"Owner view only."}
+5:49:02 AM [express] GET /api/items 304 in 3ms :: []
+5:49:02 AM [express] GET /api/wants 403 in 2ms :: {"message":"Owner view only."}
+5:49:03 AM [express] GET /api/items 200 in 1ms :: []
+5:49:04 AM [express] GET /api/items 200 in 1ms :: []
+5:49:04 AM [express] GET /api/wants 403 in 1ms :: {"message":"Owner view only."}
+5:49:06 AM [express] GET /api/wants 403 in 1ms :: {"message":"Owner view only."}
+5:49:08 AM [express] GET /api/wants 403 in 1ms :: {"message":"Owner view only."}
+5:49:10 AM [express] GET /api/items 304 in 1ms :: []
+5:49:10 AM [express] GET /api/wants 403 in 1ms :: {"message":"Owner view only."}
+5:49:11 AM [express] GET /api/items 200 in 2ms :: []
+5:49:12 AM [express] GET /api/items 200 in 1ms :: []
+5:49:12 AM [express] GET /api/wants 403 in 1ms :: {"message":"Owner view only."}
+5:49:14 AM [express] GET /api/wants 403 in 1ms :: {"message":"Owner view only."}
+5:49:16 AM [express] GET /api/wants 403 in 1ms :: {"message":"Owner view only."}
+5:49:18 AM [express] POST /api/session 200 in 4ms :: {"user":{"id":8,"name":"Devon","isAdmin":false},"isNew":false}
+5:49:18 AM [express] GET /api/items 304 in 2ms :: []
+5:49:18 AM [express] GET /api/items 200 in 2ms :: []
+5:49:18 AM [express] GET /api/wants 403 in 0ms :: {"message":"Owner view only."}
+5:49:19 AM [express] GET /api/items 200 in 1ms :: []
+5:49:20 AM [express] GET /api/items 200 in 1ms :: []
+5:49:20 AM [express] GET /api/wants 403 in 1ms :: {"message":"Owner view only."}
+5:49:22 AM [express] GET /api/wants 403 in 1ms :: {"message":"Owner view only."}

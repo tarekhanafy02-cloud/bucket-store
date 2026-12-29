@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Bell, Check, Plus, X } from "lucide-react";
+import { Bell, Check, ImagePlus, Plus, X } from "lucide-react";
 import { formatDistanceToNow } from "date-fns";
 import { api, ApiError } from "@/lib/api";
 
@@ -10,6 +10,7 @@ type ItemRow = {
   name: string;
   price: string;
   description: string;
+  image: string | null;
   wantCount: number;
   wanted: boolean;
 };
@@ -45,13 +46,50 @@ function BucketMark({ className }: { className?: string }) {
 }
 
 const ART_TINTS = [
-  { bg: "hsl(18 70% 94%)", fg: "hsl(18 62% 40%)" },
-  { bg: "hsl(38 72% 92%)", fg: "hsl(34 62% 34%)" },
-  { bg: "hsl(8 55% 94%)", fg: "hsl(10 52% 40%)" },
-  { bg: "hsl(46 60% 90%)", fg: "hsl(42 58% 30%)" },
-  { bg: "hsl(28 48% 92%)", fg: "hsl(26 48% 34%)" },
-  { bg: "hsl(14 40% 90%)", fg: "hsl(16 45% 32%)" },
+  { bg: "hsl(20 30% 18%)", fg: "hsl(22 74% 62%)" },
+  { bg: "hsl(38 26% 18%)", fg: "hsl(38 68% 60%)" },
+  { bg: "hsl(6 26% 18%)", fg: "hsl(8 62% 64%)" },
+  { bg: "hsl(46 22% 18%)", fg: "hsl(46 62% 62%)" },
+  { bg: "hsl(28 24% 18%)", fg: "hsl(26 58% 60%)" },
+  { bg: "hsl(14 26% 18%)", fg: "hsl(16 60% 63%)" },
 ];
+
+const MAX_IMAGE_CHARS = 1_500_000;
+
+function fileToCompressedDataUrl(file: File): Promise<string> {
+  return new Promise((resolve, reject) => {
+    if (!file.type.startsWith("image/")) {
+      reject(new Error("That file isn't an image."));
+      return;
+    }
+    const objectUrl = URL.createObjectURL(file);
+    const img = new Image();
+    img.onload = () => {
+      const maxSide = 900;
+      const scale = Math.min(1, maxSide / Math.max(img.width, img.height));
+      const width = Math.max(1, Math.round(img.width * scale));
+      const height = Math.max(1, Math.round(img.height * scale));
+      const canvas = document.createElement("canvas");
+      canvas.width = width;
+      canvas.height = height;
+      const ctx = canvas.getContext("2d");
+      URL.revokeObjectURL(objectUrl);
+      if (!ctx) {
+        reject(new Error("Could not read that image."));
+        return;
+      }
+      ctx.fillStyle = "#ffffff";
+      ctx.fillRect(0, 0, width, height);
+      ctx.drawImage(img, 0, 0, width, height);
+      resolve(canvas.toDataURL("image/jpeg", 0.82));
+    };
+    img.onerror = () => {
+      URL.revokeObjectURL(objectUrl);
+      reject(new Error("Could not read that image."));
+    };
+    img.src = objectUrl;
+  });
+}
 
 function readResumeName(): string | null {
   const hash = window.location.hash.replace(/^#\/?/, "");
@@ -602,6 +640,34 @@ function Shop({
         </p>
       )}
 
+      {!loading && !error && (items ?? []).length === 0 && !adding && (
+        <div
+          className="mt-8 rounded-2xl border border-dashed border-border bg-card/60 px-6 py-14 text-center"
+          data-testid="empty-shop"
+        >
+          <div className="mx-auto grid h-14 w-14 place-items-center rounded-full bg-secondary text-muted-foreground">
+            <BucketMark className="h-7 w-7" />
+          </div>
+          <h2 className="mt-4 font-display text-lg">The shelves are empty</h2>
+          <p className="mx-auto mt-1.5 max-w-sm text-sm text-muted-foreground">
+            {me.isAdmin
+              ? "Add the first item so people have something to want."
+              : "Check back soon. The shop owner is still stocking the shelves."}
+          </p>
+          {me.isAdmin && (
+            <button
+              type="button"
+              onClick={() => setAdding(true)}
+              data-testid="button-add-first-item"
+              className="mt-5 inline-flex items-center gap-2 rounded-lg bg-primary px-4 py-2.5 text-sm font-semibold text-primary-foreground transition hover:bg-primary/90"
+            >
+              <Plus className="h-4 w-4" />
+              Add the first item
+            </button>
+          )}
+        </div>
+      )}
+
       {!loading && !error && (
         <div className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {adding && (
@@ -647,54 +713,79 @@ function ItemCard({
       className="flex flex-col overflow-hidden rounded-2xl border border-card-border bg-card shadow-xs"
       data-testid={`card-item-${item.id}`}
     >
-      <div className="flex items-center gap-3 p-5 pb-0">
-        <div
-          className="grid h-14 w-14 shrink-0 place-items-center rounded-xl"
-          style={{ backgroundColor: tint.bg, color: tint.fg }}
-        >
-          <BucketMark className="h-8 w-8" />
-        </div>
-        <div className="min-w-0">
-          <h2 className="text-base font-semibold leading-tight" data-testid={`text-item-name-${item.id}`}>
+      <div
+        className="relative aspect-[16/10] w-full overflow-hidden border-b border-card-border"
+        style={item.image ? undefined : { backgroundColor: tint.bg }}
+      >
+        {item.image ? (
+          <img
+            src={item.image}
+            alt={item.name}
+            loading="lazy"
+            className="h-full w-full object-cover"
+            data-testid={`img-item-${item.id}`}
+          />
+        ) : (
+          <div
+            className="grid h-full w-full place-items-center"
+            style={{ color: tint.fg }}
+          >
+            <BucketMark className="h-12 w-12" />
+          </div>
+        )}
+      </div>
+
+      <div className="flex flex-1 flex-col p-5">
+        <div className="flex items-start justify-between gap-3">
+          <h2
+            className="min-w-0 break-words text-base font-semibold leading-tight"
+            data-testid={`text-item-name-${item.id}`}
+          >
             {item.name}
           </h2>
-          <p className="mt-0.5 text-sm font-semibold text-primary" data-testid={`text-item-price-${item.id}`}>
+          <p
+            className="shrink-0 text-sm font-semibold text-primary"
+            data-testid={`text-item-price-${item.id}`}
+          >
             {item.price}
           </p>
         </div>
-      </div>
 
-      <p className="px-5 pt-3 text-sm leading-relaxed text-muted-foreground">
-        {item.description || "No notes on this one yet."}
-      </p>
+        <p className="mt-2 line-clamp-2 text-sm leading-relaxed text-muted-foreground">
+          {item.description || "No notes on this one yet."}
+        </p>
 
-      <div className="mt-auto flex items-center justify-between gap-3 p-5 pt-5">
-        <span className="text-xs text-muted-foreground" data-testid={`text-want-count-${item.id}`}>
-          {item.wantCount === 0
-            ? "No wants yet"
-            : `${item.wantCount} ${item.wantCount === 1 ? "person wants" : "people want"} this`}
-        </span>
-        <button
-          type="button"
-          onClick={onWant}
-          disabled={pending}
-          aria-pressed={item.wanted}
-          data-testid={`button-want-${item.id}`}
-          className={`inline-flex items-center gap-1.5 rounded-full border px-4 py-1.5 text-sm font-semibold transition disabled:opacity-60 ${
-            item.wanted
-              ? "border-primary bg-primary text-primary-foreground hover:bg-primary/90"
-              : "border-border bg-card text-foreground hover:border-primary/50 hover:bg-secondary"
-          }`}
-        >
-          {item.wanted ? (
-            <>
-              <Check className="h-3.5 w-3.5" />
-              Wanted
-            </>
-          ) : (
-            "Want"
-          )}
-        </button>
+        <div className="mt-auto flex items-center justify-between gap-3 pt-5">
+          <span
+            className="text-xs text-muted-foreground"
+            data-testid={`text-want-count-${item.id}`}
+          >
+            {item.wantCount === 0
+              ? "No wants yet"
+              : `${item.wantCount} ${item.wantCount === 1 ? "person wants" : "people want"} this`}
+          </span>
+          <button
+            type="button"
+            onClick={onWant}
+            disabled={pending}
+            aria-pressed={item.wanted}
+            data-testid={`button-want-${item.id}`}
+            className={`inline-flex items-center gap-1.5 rounded-full border px-4 py-1.5 text-sm font-semibold transition disabled:opacity-60 ${
+              item.wanted
+                ? "border-primary bg-primary text-primary-foreground hover:bg-primary/90"
+                : "border-border bg-card text-foreground hover:border-primary/50 hover:bg-secondary"
+            }`}
+          >
+            {item.wanted ? (
+              <>
+                <Check className="h-3.5 w-3.5" />
+                Wanted
+              </>
+            ) : (
+              "Want"
+            )}
+          </button>
+        </div>
       </div>
     </article>
   );
@@ -712,14 +803,42 @@ function AddItemCard({
   const [name, setName] = useState("");
   const [price, setPrice] = useState("");
   const [description, setDescription] = useState("");
+  const [image, setImage] = useState<string | null>(null);
+  const [imageBusy, setImageBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const fileRef = useRef<HTMLInputElement | null>(null);
+
+  const handleFile = async (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    event.target.value = "";
+    if (!file) return;
+    setImageBusy(true);
+    try {
+      const dataUrl = await fileToCompressedDataUrl(file);
+      if (dataUrl.length > MAX_IMAGE_CHARS) {
+        setError("That photo is too large. Try a smaller one.");
+      } else {
+        setImage(dataUrl);
+        setError(null);
+      }
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : "Could not read that image.");
+    } finally {
+      setImageBusy(false);
+    }
+  };
 
   const addMutation = useMutation({
     mutationFn: () =>
       api<ItemRow>("/api/items", {
         method: "POST",
         userId,
-        body: { name: name.trim(), price: price.trim(), description: description.trim() },
+        body: {
+          name: name.trim(),
+          price: price.trim(),
+          description: description.trim(),
+          image: image ?? null,
+        },
       }),
     onSuccess: () => onAdded(),
     onError: (caught) =>
@@ -780,6 +899,56 @@ function AddItemCard({
         data-testid="input-item-description"
         className="mt-1.5 h-10 w-full rounded-lg border border-input bg-background px-3 text-sm focus-visible:border-primary focus-visible:outline-none"
       />
+
+      <input
+        ref={fileRef}
+        type="file"
+        accept="image/*"
+        onChange={handleFile}
+        className="hidden"
+        data-testid="input-item-image"
+      />
+      <p className="mt-3 text-xs font-medium text-muted-foreground">Photo</p>
+      {image ? (
+        <div className="mt-1.5 overflow-hidden rounded-lg border border-border">
+          <img
+            src={image}
+            alt="Selected item preview"
+            className="h-28 w-full object-cover"
+            data-testid="preview-item-image"
+          />
+          <div className="flex items-center justify-between gap-2 bg-secondary/60 px-2.5 py-1.5">
+            <button
+              type="button"
+              onClick={() => fileRef.current?.click()}
+              data-testid="button-replace-image"
+              className="text-xs font-semibold text-foreground transition hover:text-primary"
+            >
+              Replace
+            </button>
+            <button
+              type="button"
+              onClick={() => setImage(null)}
+              data-testid="button-remove-image"
+              className="inline-flex items-center gap-1 text-xs font-medium text-muted-foreground transition hover:text-destructive"
+            >
+              <X className="h-3 w-3" />
+              Remove
+            </button>
+          </div>
+        </div>
+      ) : (
+        <button
+          type="button"
+          onClick={() => fileRef.current?.click()}
+          disabled={imageBusy}
+          data-testid="button-pick-image"
+          className="mt-1.5 flex w-full items-center justify-center gap-2 rounded-lg border border-dashed border-input bg-background px-3 py-3 text-xs font-medium text-muted-foreground transition hover:border-primary/50 hover:text-foreground disabled:opacity-60"
+        >
+          <ImagePlus className="h-4 w-4" />
+          {imageBusy ? "Reading photo…" : "Add a photo (optional)"}
+        </button>
+      )}
 
       {error && (
         <p role="alert" className="mt-3 text-xs text-destructive">

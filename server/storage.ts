@@ -31,6 +31,7 @@ export interface IStorage {
     name: string;
     price: string;
     description: string;
+    image: string | null;
   }): Promise<Item>;
   countWantsByItem(): Promise<Record<number, number>>;
   getWantsForUser(userId: number): Promise<Want[]>;
@@ -41,39 +42,6 @@ export interface IStorage {
   countUnseenWants(): Promise<number>;
   markWantsSeen(): Promise<void>;
 }
-
-const SEED_ITEMS = [
-  {
-    name: "Galvanized Pail",
-    price: "$24",
-    description: "Heavy steel, rolled rim. Holds water, tools, or feelings.",
-  },
-  {
-    name: "Beach Bucket",
-    price: "$9",
-    description: "Sun-faded plastic with a flimsy handle. Sand not included.",
-  },
-  {
-    name: "Mop Bucket",
-    price: "$31",
-    description: "Squeaky wringer, industrial yellow. The classic floor partner.",
-  },
-  {
-    name: "Bucket Hat",
-    price: "$18",
-    description: "Soft cotton, wide brim, extremely 1996. One size fits most.",
-  },
-  {
-    name: "Ice Bucket",
-    price: "$27",
-    description: "Double-walled and shiny. For parties you're not invited to.",
-  },
-  {
-    name: "Paint Bucket",
-    price: "$12",
-    description: "Half full of primer. Lid sealed with a screwdriver and hope.",
-  },
-];
 
 export class DatabaseStorage implements IStorage {
   async getUser(id: number): Promise<User | undefined> {
@@ -115,6 +83,7 @@ export class DatabaseStorage implements IStorage {
     name: string;
     price: string;
     description: string;
+    image: string | null;
   }): Promise<Item> {
     return db
       .insert(items)
@@ -192,15 +161,6 @@ export class DatabaseStorage implements IStorage {
     db.update(wants).set({ seen: 1 }).where(eq(wants.seen, 0)).run();
   }
 
-  async seedIfEmpty(): Promise<void> {
-    const existing = db.select({ id: items.id }).from(items).limit(1).all();
-    if (existing.length > 0) return;
-    for (const item of SEED_ITEMS) {
-      db.insert(items)
-        .values({ ...item, createdAt: new Date().toISOString() })
-        .run();
-    }
-  }
 }
 
 export const storage = new DatabaseStorage();

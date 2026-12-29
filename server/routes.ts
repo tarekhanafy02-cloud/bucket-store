@@ -42,14 +42,15 @@ const itemSchema = z.object({
   name: z.string().trim().min(2, "Give the item a name.").max(48),
   price: z.string().trim().max(16).optional(),
   description: z.string().trim().max(160).optional(),
+  image: z.string().max(1_600_000).nullish(),
 });
+
+const IMAGE_DATA_URL = new RegExp("^data:image/(png|jpeg|jpg|webp|gif);base64,[A-Za-z0-9+/=]+$");
 
 export async function registerRoutes(
   httpServer: Server,
   app: Express,
 ): Promise<Server> {
-  await storage.seedIfEmpty();
-
   app.post("/api/session", async (req: Request, res: Response) => {
     try {
       const parsed = sessionSchema.safeParse(req.body);
@@ -136,6 +137,7 @@ export async function registerRoutes(
           name: item.name,
           price: item.price,
           description: item.description,
+          image: item.image ?? null,
           wantCount: wantCounts[item.id] ?? 0,
           wanted: wantedIds.has(item.id),
         })),
@@ -161,16 +163,25 @@ export async function registerRoutes(
         return;
       }
       const price = parsed.data.price?.trim() || "Free";
+      const rawImage = parsed.data.image?.trim() ?? "";
+      if (rawImage && !IMAGE_DATA_URL.test(rawImage)) {
+        res.status(400).json({
+          message: "That image format won't load. Try a JPG or PNG.",
+        });
+        return;
+      }
       const created = await storage.createItem({
         name: parsed.data.name.trim(),
         price: price.startsWith("$") ? price : price === "Free" ? price : `$${price}`,
         description: parsed.data.description?.trim() ?? "",
+        image: rawImage || null,
       });
       res.status(201).json({
         id: created.id,
         name: created.name,
         price: created.price,
         description: created.description,
+        image: created.image ?? null,
         wantCount: 0,
         wanted: false,
       });

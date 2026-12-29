@@ -14,6 +14,7 @@ export const items = sqliteTable("items", {
   name: text("name").notNull(),
   price: text("price").notNull(),
   description: text("description").notNull().default(""),
+  image: text("image"),
   createdAt: text("created_at").notNull(),
 });
 
