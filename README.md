@@ -12,6 +12,14 @@ name.
 - **React + Vite + Tailwind** front end (`client/`) with a dark shop theme.
 - **Drizzle ORM** schema in `shared/schema.ts`.
 
+## Put it online
+
+The repo ships with a `render.yaml` blueprint. Render is the right host for this app because the shop keeps its data in a SQLite file, which needs a real server and a persistent disk (static hosts like GitHub Pages cannot run the API).
+
+1. Push this repo to GitHub (already done).
+2. Open the [Render blueprint deploy](https://render.com/deploy?repo=https://github.com/tarekhanafy02-cloud/bucket-store) link and connect the repo.
+3. Approve the plan that includes the 1 GB disk mounted at `/var/data`; `DATABASE_FILE` is already pointed there, so items, users and name changes survive restarts and redeploys.
+
 ## Run it locally
 
 ```bash
