@@ -11,6 +11,37 @@ mkdirSync(dirname(dbFile), { recursive: true });
 const sqlite = new Database(dbFile);
 sqlite.pragma("journal_mode = WAL");
 
+// Create the tables on first run so a fresh host works with no migration step.
+sqlite.exec(`
+  CREATE TABLE IF NOT EXISTS users (
+    id integer PRIMARY KEY AUTOINCREMENT NOT NULL,
+    name text NOT NULL,
+    name_lower text NOT NULL,
+    pass_hash text,
+    is_admin integer DEFAULT 0 NOT NULL,
+    created_at text NOT NULL
+  );
+  CREATE UNIQUE INDEX IF NOT EXISTS users_name_lower_unique ON users (name_lower);
+
+  CREATE TABLE IF NOT EXISTS items (
+    id integer PRIMARY KEY AUTOINCREMENT NOT NULL,
+    name text NOT NULL,
+    price text NOT NULL,
+    description text DEFAULT '' NOT NULL,
+    image text,
+    created_at text NOT NULL
+  );
+
+  CREATE TABLE IF NOT EXISTS wants (
+    id integer PRIMARY KEY AUTOINCREMENT NOT NULL,
+    user_id integer NOT NULL,
+    item_id integer NOT NULL,
+    created_at text NOT NULL,
+    seen integer DEFAULT 0 NOT NULL
+  );
+  CREATE INDEX IF NOT EXISTS wants_user_item_idx ON wants (user_id, item_id);
+`);
+
 export const db = drizzle(sqlite);
 
 export interface WantFeedRow {

@@ -1,0 +1,17 @@
+services:
+  - type: web
+    name: bucket-store
+    runtime: node
+    plan: starter
+    buildCommand: npm install && npm run build
+    startCommand: npm start
+    healthCheckPath: /api/items
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: DATABASE_FILE
+        value: /var/data/bucket-store.db
+    disk:
+      name: bucket-data
+      mountPath: /var/data
+      sizeGB: 1
