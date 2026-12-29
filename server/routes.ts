@@ -45,6 +45,10 @@ const itemSchema = z.object({
   image: z.string().max(1_600_000).nullish(),
 });
 
+const renameSchema = z.object({
+  name: nameSchema,
+});
+
 const IMAGE_DATA_URL = new RegExp("^data:image/(png|jpeg|jpg|webp|gif);base64,[A-Za-z0-9+/=]+$");
 
 export async function registerRoutes(
@@ -119,6 +123,81 @@ export async function registerRoutes(
     } catch (error) {
       console.error("POST /api/session failed", error);
       res.status(500).json({ message: "Something went wrong. Try again." });
+    }
+  });
+
+  app.get("/api/users", async (req: Request, res: Response) => {
+    try {
+      const user = await requireUser(req);
+      if (!user || user.isAdmin !== 1) {
+        res.status(403).json({ message: "Owner view only." });
+        return;
+      }
+      const everyone = await storage.listUsers();
+      res.json({
+        users: everyone.map((person) => ({
+          id: person.id,
+          name: person.name,
+          isAdmin: person.isAdmin === 1,
+          createdAt: person.createdAt,
+        })),
+      });
+    } catch (error) {
+      console.error("GET /api/users failed", error);
+      res.status(500).json({ message: "Could not load the people list." });
+    }
+  });
+
+  app.patch("/api/users/:id/name", async (req: Request, res: Response) => {
+    try {
+      const user = await requireUser(req);
+      if (!user || user.isAdmin !== 1) {
+        res.status(403).json({ message: "Only the shop owner can change names." });
+        return;
+      }
+      const targetId = Number(req.params.id);
+      if (!Number.isFinite(targetId)) {
+        res.status(400).json({ message: "Unknown person." });
+        return;
+      }
+      const parsed = renameSchema.safeParse(req.body);
+      if (!parsed.success) {
+        res.status(400).json({
+          message: parsed.error.issues[0]?.message ?? "That name won't work.",
+        });
+        return;
+      }
+      const target = await storage.getUser(targetId);
+      if (!target) {
+        res.status(404).json({ message: "That person isn't here anymore." });
+        return;
+      }
+      if (target.isAdmin === 1) {
+        res.status(400).json({
+          message: "The shop owner's own name can't be changed.",
+        });
+        return;
+      }
+      const name = parsed.data.name.replace(/\s+/g, " ");
+      const nameLower = name.toLowerCase();
+      if (nameLower === ADMIN_NAME) {
+        res.status(400).json({ message: "That name belongs to the shop owner." });
+        return;
+      }
+      const clash = await storage.getUserByNameLower(nameLower);
+      if (clash && clash.id !== target.id) {
+        res.status(409).json({ message: "Someone already uses that name." });
+        return;
+      }
+      const updated = await storage.renameUser(target.id, name, nameLower);
+      if (!updated) {
+        res.status(404).json({ message: "That person isn't here anymore." });
+        return;
+      }
+      res.json({ user: { id: updated.id, name: updated.name } });
+    } catch (error) {
+      console.error("PATCH /api/users/:id/name failed", error);
+      res.status(500).json({ message: "Could not change that name." });
     }
   });
 

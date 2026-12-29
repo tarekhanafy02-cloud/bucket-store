@@ -2,9 +2,13 @@ import { users, items, wants } from "@shared/schema";
 import type { User, Item, Want } from "@shared/schema";
 import { drizzle } from "drizzle-orm/better-sqlite3";
 import Database from "better-sqlite3";
+import { mkdirSync } from "node:fs";
+import { dirname, resolve } from "node:path";
 import { and, eq, sql, count } from "drizzle-orm";
 
-const sqlite = new Database("data.db");
+const dbFile = resolve(process.env.DATABASE_FILE ?? "data.db");
+mkdirSync(dirname(dbFile), { recursive: true });
+const sqlite = new Database(dbFile);
 sqlite.pragma("journal_mode = WAL");
 
 export const db = drizzle(sqlite);
@@ -20,6 +24,8 @@ export interface WantFeedRow {
 export interface IStorage {
   getUser(id: number): Promise<User | undefined>;
   getUserByNameLower(nameLower: string): Promise<User | undefined>;
+  listUsers(): Promise<User[]>;
+  renameUser(id: number, name: string, nameLower: string): Promise<User | undefined>;
   createUser(data: {
     name: string;
     nameLower: string;
@@ -71,6 +77,23 @@ export class DatabaseStorage implements IStorage {
         isAdmin: data.isAdmin ? 1 : 0,
         createdAt: new Date().toISOString(),
       })
+      .returning()
+      .get();
+  }
+
+  async listUsers(): Promise<User[]> {
+    return db.select().from(users).orderBy(users.id).all();
+  }
+
+  async renameUser(
+    id: number,
+    name: string,
+    nameLower: string,
+  ): Promise<User | undefined> {
+    return db
+      .update(users)
+      .set({ name, nameLower })
+      .where(eq(users.id, id))
       .returning()
       .get();
   }

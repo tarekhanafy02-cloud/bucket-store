@@ -1,6 +1,10 @@
-node_modules
+*.db-shm
+*.db-wal
+.env
 data.db
-data.db-wal
 data.db-shm
-dist
+data.db-wal
 dev.log
+dist
+node_modules
+prod.log

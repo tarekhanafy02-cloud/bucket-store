@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Bell, Check, ImagePlus, Plus, X } from "lucide-react";
+import { Bell, Check, ImagePlus, Pencil, Plus, Users, X } from "lucide-react";
 import { formatDistanceToNow } from "date-fns";
 import { api, ApiError } from "@/lib/api";
 
@@ -22,6 +22,7 @@ type WantRow = {
   seen: number;
 };
 type Toast = { id: number; text: string };
+type PersonRow = { id: number; name: string; isAdmin: boolean; createdAt: string };
 
 const ADMIN_NAME = "tarekbird";
 
@@ -269,7 +270,6 @@ export default function StorePage() {
         wants={wantsQuery.data?.wants ?? []}
         onMarkSeen={() => seenMutation.mutate()}
         markingSeen={seenMutation.isPending}
-        onSignOut={signOut}
       />
       <Shop
         me={me}
@@ -431,7 +431,11 @@ function SignInScreen({
             {busy ? "Opening…" : "Enter the store"}
           </button>
 
-          <p className="mt-4 text-center text-xs text-muted-foreground">
+          <p className="mt-4 text-center text-xs leading-relaxed text-muted-foreground">
+            Pick the name you want to keep. After this, only the shop owner can
+            change it.
+          </p>
+          <p className="mt-2 text-center text-xs text-muted-foreground">
             Shop owner? Sign in with your name and passcode to see every want.
           </p>
         </form>
@@ -446,14 +450,12 @@ function Header({
   wants,
   onMarkSeen,
   markingSeen,
-  onSignOut,
 }: {
   me: Me;
   unseen: number;
   wants: WantRow[];
   onMarkSeen: () => void;
   markingSeen: boolean;
-  onSignOut: () => void;
 }) {
   const [open, setOpen] = useState(false);
 
@@ -567,17 +569,205 @@ function Header({
             </div>
           )}
 
-          <button
-            type="button"
-            onClick={onSignOut}
-            data-testid="button-switch-name"
-            className="rounded-lg border border-border bg-card px-3 py-2 text-xs font-medium text-muted-foreground transition hover:bg-secondary hover:text-foreground"
-          >
-            Switch name
-          </button>
+          {me.isAdmin && <PeopleManager me={me} />}
         </div>
       </div>
     </header>
+  );
+}
+
+function PeopleManager({ me }: { me: Me }) {
+  const queryClient = useQueryClient();
+  const [open, setOpen] = useState(false);
+  const [editingId, setEditingId] = useState<number | null>(null);
+  const [draft, setDraft] = useState("");
+  const [error, setError] = useState<string | null>(null);
+
+  const usersQuery = useQuery<{ users: PersonRow[] }>({
+    queryKey: ["/api/users", me.id],
+    queryFn: () => api<{ users: PersonRow[] }>("/api/users", { userId: me.id }),
+    enabled: open,
+    refetchInterval: open ? 15000 : false,
+  });
+
+  const renameMutation = useMutation({
+    mutationFn: (vars: { id: number; name: string }) =>
+      api<{ user: { id: number; name: string } }>(`/api/users/${vars.id}/name`, {
+        method: "PATCH",
+        userId: me.id,
+        body: { name: vars.name },
+      }),
+    onSuccess: () => {
+      setEditingId(null);
+      setDraft("");
+      setError(null);
+      queryClient.invalidateQueries({ queryKey: ["/api/users"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/wants"] });
+    },
+    onError: (caught) =>
+      setError(
+        caught instanceof ApiError ? caught.message : "Could not change that name.",
+      ),
+  });
+
+  function startEditing(person: PersonRow) {
+    setEditingId(person.id);
+    setDraft(person.name);
+    setError(null);
+  }
+
+  return (
+    <div className="relative">
+      <button
+        type="button"
+        onClick={() => setOpen((value) => !value)}
+        aria-expanded={open}
+        aria-label="Manage names"
+        data-testid="button-people"
+        className="inline-flex h-10 items-center gap-2 rounded-lg border border-border bg-card px-3 text-xs font-medium text-foreground transition hover:bg-secondary"
+      >
+        <Users className="h-[16px] w-[16px]" />
+        <span className="hidden sm:inline">Names</span>
+      </button>
+
+      {open && (
+        <>
+          <button
+            type="button"
+            aria-label="Close names"
+            onClick={() => {
+              setOpen(false);
+              setEditingId(null);
+              setError(null);
+            }}
+            className="fixed inset-0 z-30 cursor-default"
+          />
+          <div
+            className="absolute right-0 top-12 z-40 w-[min(24rem,calc(100vw-2.5rem))] overflow-hidden rounded-xl border border-border bg-card shadow-lg"
+            data-testid="panel-people"
+          >
+            <div className="border-b border-border px-4 py-3">
+              <p className="text-sm font-semibold">Names</p>
+              <p className="mt-0.5 text-xs leading-relaxed text-muted-foreground">
+                People can't rename themselves. You can fix a name here and their
+                wants follow the new name.
+              </p>
+            </div>
+
+            {error && (
+              <p
+                role="alert"
+                className="border-b border-destructive/30 bg-destructive/5 px-4 py-2 text-xs text-destructive"
+                data-testid="text-rename-error"
+              >
+                {error}
+              </p>
+            )}
+
+            <ul className="max-h-80 overflow-y-auto" role="list">
+              {usersQuery.isLoading && (
+                <li className="px-4 py-6 text-center text-sm text-muted-foreground">
+                  Loading names…
+                </li>
+              )}
+              {(usersQuery.data?.users ?? []).map((person) => {
+                const editing = editingId === person.id;
+                return (
+                  <li
+                    key={person.id}
+                    className="border-b border-border/60 px-4 py-3 last:border-b-0"
+                    data-testid={`row-person-${person.id}`}
+                  >
+                    {editing ? (
+                      <div>
+                        <label
+                          htmlFor={`rename-${person.id}`}
+                          className="text-xs font-medium text-muted-foreground"
+                        >
+                          New name for {person.name}
+                        </label>
+                        <input
+                          id={`rename-${person.id}`}
+                          value={draft}
+                          onChange={(event) => setDraft(event.target.value)}
+                          autoFocus
+                          data-testid={`input-rename-${person.id}`}
+                          className="mt-1.5 h-9 w-full rounded-lg border border-input bg-background px-3 text-sm focus-visible:border-primary focus-visible:outline-none"
+                        />
+                        <div className="mt-2 flex gap-2">
+                          <button
+                            type="button"
+                            onClick={() =>
+                              renameMutation.mutate({ id: person.id, name: draft.trim() })
+                            }
+                            disabled={
+                              renameMutation.isPending ||
+                              draft.trim().length < 2 ||
+                              draft.trim() === person.name
+                            }
+                            data-testid={`button-save-name-${person.id}`}
+                            className="inline-flex items-center gap-1.5 rounded-lg bg-primary px-3 py-1.5 text-xs font-semibold text-primary-foreground transition hover:bg-primary/90 disabled:opacity-50"
+                          >
+                            <Check className="h-3.5 w-3.5" />
+                            Save
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setEditingId(null);
+                              setDraft("");
+                              setError(null);
+                            }}
+                            data-testid={`button-cancel-name-${person.id}`}
+                            className="rounded-lg border border-border px-3 py-1.5 text-xs font-medium text-muted-foreground transition hover:bg-secondary hover:text-foreground"
+                          >
+                            Cancel
+                          </button>
+                        </div>
+                      </div>
+                    ) : (
+                      <div className="flex items-center justify-between gap-3">
+                        <div className="min-w-0">
+                          <p
+                            className="truncate text-sm font-medium"
+                            data-testid={`text-person-${person.id}`}
+                          >
+                            {person.name}
+                          </p>
+                          <p className="mt-0.5 text-xs text-primary">
+                            {person.isAdmin ? "shop owner" : "shopper"}
+                          </p>
+                        </div>
+                        {person.isAdmin ? (
+                          <span className="shrink-0 rounded-full border border-border px-2.5 py-1 text-[11px] font-medium text-muted-foreground">
+                            can't be renamed
+                          </span>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={() => startEditing(person)}
+                            aria-label={`Change ${person.name}'s name`}
+                            data-testid={`button-edit-name-${person.id}`}
+                            className="shrink-0 rounded-lg border border-border p-1.5 text-muted-foreground transition hover:border-primary/50 hover:text-foreground"
+                          >
+                            <Pencil className="h-3.5 w-3.5" />
+                          </button>
+                        )}
+                      </div>
+                    )}
+                  </li>
+                );
+              })}
+              {usersQuery.data && usersQuery.data.users.length === 0 && (
+                <li className="px-4 py-6 text-center text-sm text-muted-foreground">
+                  Nobody has signed in yet.
+                </li>
+              )}
+            </ul>
+          </div>
+        </>
+      )}
+    </div>
   );
 }
 
